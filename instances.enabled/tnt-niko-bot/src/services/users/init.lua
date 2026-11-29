@@ -271,6 +271,13 @@ end
 -- её до классификатора без искажений (error со строкой добавил бы file:line).
 local INSUFFICIENT_FUNDS_CODE = 'insufficient_funds'
 
+-- Колонки, которые можно переводить и списывать. Имя колонки подставляется
+-- в SQL строкой, поэтому только из этого списка.
+local FUNDS_COLUMNS = {
+  balance = true,
+  crystals = true,
+}
+
 --- Проверка, что юзер существует. SQL UPDATE по несуществующему ключу молча
 -- ничего не делает, а денежным операциям нужен откат всей транзакции - поэтому
 -- перед арифметикой убеждаемся, что запись есть. Вызывать внутри sql.atomic.
@@ -301,25 +308,23 @@ end
 -- @tparam number user_id
 -- @tparam number amount сколько собираемся списать
 -- @tparam string label контекст для сообщения об ошибке
-local function assertEnoughBalance(user_id, amount, label)
-  local rows = sql.check(sql([[
-    SELECT
-      balance
-    FROM
-      users
-    WHERE
-      id = ${user_id}
-  ]], {
-    user_id = user_id,
-  }))
+-- @tparam[opt='balance'] string column 'balance' | 'crystals'
+local function assertEnoughBalance(user_id, amount, label, column)
+  column = column or 'balance'
+  assert(FUNDS_COLUMNS[column], 'unknown funds column: '..tostring(column))
 
-  local have = rows and rows[1] and rows[1].balance or 0
+  local rows = sql.check(sql(
+    ('SELECT %s FROM users WHERE id = ${user_id}'):format(column),
+    { user_id = user_id }
+  ))
+
+  local have = rows and rows[1] and rows[1][column] or 0
 
   if have < amount then
     error({
       code = INSUFFICIENT_FUNDS_CODE,
-      message = ('%s %s: balance %s < %s'):format(
-        label, tostring(user_id), tostring(have), tostring(amount)),
+      message = ('%s %s: %s %s < %s'):format(
+        label, tostring(user_id), column, tostring(have), tostring(amount)),
     })
   end
 end
@@ -334,40 +339,29 @@ local function moneyErr(err)
   return setErrType({ err }, services_error_type.STORAGE_ERROR)
 end
 
---- Атомарный перевод amount валюты с баланса from_id на to_id.
+--- Атомарный перевод amount из колонки column от from_id к to_id.
 -- Арифметические SQL-операции внутри транзакции: без lost-update.
--- balance - unsigned, поэтому уход в минус = ошибка и откат всей операции.
+-- Колонки unsigned, поэтому уход в минус = ошибка и откат всей операции.
+-- @tparam string column 'balance' | 'crystals'
 -- @tparam number from_id
 -- @tparam number to_id
 -- @tparam number amount
 -- @treturn[1] boolean true
 -- @treturn[2] table err
-function service.transfer(from_id, to_id, amount)
+local function transferFunds(column, from_id, to_id, amount)
   local _, err = sql.atomic(function()
     assertUserExists(from_id, 'transfer: sender')
-    assertEnoughBalance(from_id, amount, 'transfer: sender')
-    sql.check(sql([[
-      UPDATE users
-      SET
-        balance = balance - ${amount}
-      WHERE
-        id = ${user_id}
-    ]], {
-      amount = amount,
-      user_id = from_id,
-    }))
+    assertEnoughBalance(from_id, amount, 'transfer: sender', column)
+    sql.check(sql(
+      ('UPDATE users SET %s = %s - ${amount} WHERE id = ${user_id}'):format(column, column),
+      { amount = amount, user_id = from_id }
+    ))
 
     assertUserExists(to_id, 'transfer: recipient')
-    sql.check(sql([[
-      UPDATE users
-      SET
-        balance = balance + ${amount}
-      WHERE
-        id = ${user_id}
-    ]], {
-      amount = amount,
-      user_id = to_id,
-    }))
+    sql.check(sql(
+      ('UPDATE users SET %s = %s + ${amount} WHERE id = ${user_id}'):format(column, column),
+      { amount = amount, user_id = to_id }
+    ))
   end)
 
   if err then
@@ -375,6 +369,26 @@ function service.transfer(from_id, to_id, amount)
   end
 
   return true, nil
+end
+
+--- Атомарный перевод amount валюты с баланса from_id на to_id.
+-- @tparam number from_id
+-- @tparam number to_id
+-- @tparam number amount
+-- @treturn[1] boolean true
+-- @treturn[2] table err (INSUFFICIENT_FUNDS - не хватило баланса)
+function service.transfer(from_id, to_id, amount)
+  return transferFunds('balance', from_id, to_id, amount)
+end
+
+--- Атомарный перевод count кристаллов от from_id к to_id.
+-- @tparam number from_id
+-- @tparam number to_id
+-- @tparam number count
+-- @treturn[1] boolean true
+-- @treturn[2] table err (INSUFFICIENT_FUNDS - не хватило кристаллов)
+function service.transferCrystals(from_id, to_id, count)
+  return transferFunds('crystals', from_id, to_id, count)
 end
 
 --- Продажа кристаллов: списать count кристаллов и начислить выручку на баланс.
