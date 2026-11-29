@@ -9,6 +9,7 @@ local bot = require('bot')
 local Command = require('bot.classes.Command')
 local hdec = require('bot.libs.hdec')
 local separateNumbers = require('src.utils.separateNumbers')
+local commandArgs = require('src.utils.commandArgs')
 local transactionsService = require('src.services.transactions')
 
 local command = Command:new({
@@ -33,23 +34,10 @@ ${sep}
 📦 <code>${payload}</code>
 ]]
 
---- Разбор аргументов вида key=value из текста команды.
--- @tparam string text текст сообщения
--- @treturn table пары ключ-значение
-local function parseArgs(text)
-  local args = {}
-
-  for key, value in text:gmatch('([%w_]+)=(%S+)') do
-    args[key] = value
-  end
-
-  return args
-end
-
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
-  local args = parseArgs(ctx.message.text)
+  local args = commandArgs.keyValues(ctx.message.text)
 
   if not args.charge_id then
     ctx:replyToMessage(USAGE)

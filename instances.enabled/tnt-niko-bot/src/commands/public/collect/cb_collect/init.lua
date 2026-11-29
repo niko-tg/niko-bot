@@ -2,30 +2,18 @@
 -- Ownership: одиночное взаимодействие, дефолтный isSameUser-гейт.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local vipUsersService = require('src.services.vip_users')
 local userActivityService = require('src.services.user_activity')
 local gatheringService = require('src.services.gathering')
 local render = require('src.render.gather')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_collect' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'activity' },
 })
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Запустить ту же активность заново прямо в этом сообщении.
 local function repeatActivity(ctx, user_id, activityKey)
@@ -67,7 +55,7 @@ local function repeatActivity(ctx, user_id, activityKey)
   end
 
   ctx:answer()
-  edit(ctx, render.inProgress(activityKey, res.until_date))
+  editView(ctx, render.inProgress(activityKey, res.until_date))
   userActivityService.setMessage(user_id, ctx:getMessageId())
 end
 
@@ -109,12 +97,12 @@ function command.call(ctx)
       show_alert = true,
     })
 
-    edit(ctx, render.inProgress(res.activity, os.time() + res.remaining))
+    editView(ctx, render.inProgress(res.activity, os.time() + res.remaining))
     return
   end
 
   ctx:answer('🧺 Собрано!')
-  edit(ctx, render.result(res))
+  editView(ctx, render.result(res))
 end
 
 return command

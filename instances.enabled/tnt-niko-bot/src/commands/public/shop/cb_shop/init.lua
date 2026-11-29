@@ -2,7 +2,6 @@
 -- Ownership: дефолтный isSameUser-гейт.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local items = require('src.gathering.items')
 local activities = require('src.gathering.activities')
@@ -10,24 +9,13 @@ local usersService = require('src.services.users')
 local inventoryService = require('src.services.inventory')
 local gatheringService = require('src.services.gathering')
 local render = require('src.commands.public.shop.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_shop' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'item' },
 })
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Карточка товара актуальным инвентарём (для строки 'у тебя').
 local function showItem(ctx, user_id, itemId)
@@ -37,7 +25,7 @@ local function showItem(ctx, user_id, itemId)
     return
   end
 
-  edit(ctx, render.item(itemId, inv))
+  editView(ctx, render.item(itemId, inv))
 end
 
 --- Точка входа команды.
@@ -57,7 +45,7 @@ function command.call(ctx)
     end
 
     ctx:answer()
-    edit(ctx, render.menu(fresh or user))
+    editView(ctx, render.menu(fresh or user))
     return
   end
 
@@ -68,7 +56,7 @@ function command.call(ctx)
     end
 
     ctx:answer()
-    edit(ctx, render.category(item))
+    editView(ctx, render.category(item))
     return
   end
 

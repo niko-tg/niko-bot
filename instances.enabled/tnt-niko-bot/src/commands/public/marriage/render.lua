@@ -1,12 +1,10 @@
 --- Рендер карточки брака пользователя.
 --
-local log = require('log')
 local hdec = require('bot.libs.hdec')
 local timeToDays = require('src.utils.timeToDays')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 local marriagesService = require('src.services.marriages')
-local usersService = require('src.services.users')
-local userMention = require('src.render.userMention')
+local userMentionById = require('src.render.userMentionById')
 
 local CARD = [[
 💍 <b>Твой брак</b>
@@ -24,21 +22,6 @@ ${sep}
 
 local render = {}
 
---- Имя пользователя для строки (или плейсхолдер, если записи в БД нет).
-local function resolveName(userId)
-  local user, err = usersService.read(userId)
-
-  if err then
-    log.error(err)
-  end
-
-  if user then
-    return userMention(user)
-  end
-
-  return '<code>#'..userId..'</code>'
-end
-
 --- Карточка брака вызвавшего: партнёр, сколько дней вместе + кнопка развода.
 -- @tparam number ownerId
 -- @treturn[1] table { text, keyboard }
@@ -55,7 +38,7 @@ function render.card(ownerId)
 
   local text = CARD:f({
     sep = hdec.sep,
-    partner = resolveName(marriage.partner_id),
+    partner = userMentionById(marriage.partner_id),
     days = timeToDays(marriage.created.timestamp),
   })
 

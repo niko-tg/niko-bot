@@ -2,6 +2,7 @@
 --
 local hdec = require('bot.libs.hdec')
 local separateNumbers = require('src.utils.separateNumbers')
+local countdown = require('src.utils.countdown')
 
 local render = {}
 
@@ -16,19 +17,6 @@ local ALREADY = [[
 Похоже, что ты уже получал(а) бонус :3
 Следующий через ${remaining}
 ]]
-
---- Остаток времени как HH:MM:SS (ASCII).
-local function formatCountdown(sec)
-  if sec < 0 then
-    sec = 0
-  end
-
-  local hours   = math.floor(sec / 3600)
-  local minutes = math.floor((sec % 3600) / 60)
-  local seconds = sec % 60
-
-  return ('%02d:%02d:%02d'):format(hours, minutes, seconds)
-end
 
 --- Успешное начисление бонуса.
 -- @tparam number amount сумма начисления
@@ -52,7 +40,7 @@ end
 -- @tparam number nextAvailableTs время следующего получения, unix-секунды
 function render.alreadyClaimed(nextAvailableTs)
   return ALREADY:f({
-    remaining = formatCountdown(nextAvailableTs - os.time()),
+    remaining = countdown.hms(nextAvailableTs - os.time()),
   })
 end
 

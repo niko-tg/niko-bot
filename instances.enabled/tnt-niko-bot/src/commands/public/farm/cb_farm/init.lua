@@ -1,7 +1,6 @@
 --- Callback фермы: посадка, сбор, магазин семян. Ownership: дефолтный isSameUser.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local items = require('src.gathering.items')
 local crops = require('src.farm.crops')
@@ -10,24 +9,13 @@ local usersService = require('src.services.users')
 local farmService = require('src.services.farm')
 local gatheringService = require('src.services.gathering')
 local render = require('src.commands.public.farm.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_farm' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'target' },
 })
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Перерисовка главного экрана фермы актуальным состоянием.
 local function refresh(ctx, user_id)
@@ -37,7 +25,7 @@ local function refresh(ctx, user_id)
     return
   end
 
-  edit(ctx, render.menu(state))
+  editView(ctx, render.menu(state))
 end
 
 --- Точка входа команды.
@@ -62,7 +50,7 @@ function command.call(ctx)
     end
 
     ctx:answer()
-    edit(ctx, render.plantMenu(state.level))
+    editView(ctx, render.plantMenu(state.level))
     return
   end
 
@@ -77,7 +65,7 @@ function command.call(ctx)
     local st = farmService.state(user.id)
 
     ctx:answer()
-    edit(ctx, render.seedShop(fresh or user, st and st.level or 1))
+    editView(ctx, render.seedShop(fresh or user, st and st.level or 1))
     return
   end
 
@@ -169,7 +157,7 @@ function command.call(ctx)
     local fresh = usersService.read(user.id)
     local st = farmService.state(user.id)
     ctx:answer('✅ Куплено!')
-    edit(ctx, render.seedShop(fresh or user, st and st.level or 1))
+    editView(ctx, render.seedShop(fresh or user, st and st.level or 1))
     return
   end
 
@@ -182,7 +170,7 @@ function command.call(ctx)
     end
 
     ctx:answer()
-    edit(ctx, render.zoo(state))
+    editView(ctx, render.zoo(state))
     return
   end
 
@@ -197,7 +185,7 @@ function command.call(ctx)
     local st = farmService.animalState(user.id)
 
     ctx:answer()
-    edit(ctx, render.animalShop(fresh or user, st and st.level or 1))
+    editView(ctx, render.animalShop(fresh or user, st and st.level or 1))
     return
   end
 
@@ -232,7 +220,7 @@ function command.call(ctx)
     local fresh = usersService.read(user.id)
     local st = farmService.animalState(user.id)
     ctx:answer('✅ Куплено!')
-    edit(ctx, render.animalShop(fresh or user, st and st.level or 1))
+    editView(ctx, render.animalShop(fresh or user, st and st.level or 1))
     return
   end
 
@@ -257,13 +245,13 @@ function command.call(ctx)
     if res.status ~= 'ok' then
       ctx:answer()
       local state = farmService.animalState(user.id)
-      edit(ctx, render.zoo(state))
+      editView(ctx, render.zoo(state))
       return
     end
 
     ctx:answer(('✅ Собрано: %s x%d'):format(items.label(res.product), res.count))
     local state = farmService.animalState(user.id)
-    edit(ctx, render.zoo(state))
+    editView(ctx, render.zoo(state))
     return
   end
 

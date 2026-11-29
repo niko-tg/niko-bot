@@ -1,11 +1,9 @@
 --- Рендер списка лайкнувших (пагинация).
 --
-local log = require('log')
 local hdec = require('bot.libs.hdec')
 local pagination = require('bot.utils.pagination')
 local likesService = require('src.services.likes')
-local usersService = require('src.services.users')
-local userMention = require('src.render.userMention')
+local userMentionById = require('src.render.userMentionById')
 
 local PER_PAGE = 10
 
@@ -14,21 +12,6 @@ local EMPTY = 'Пока никто не лайкал 🤷🏼‍♀️'
 local ROW = '${rank}. ${name}'
 
 local render = {}
-
---- Имя пользователя для строки (или плейсхолдер, если записи в БД нет).
-local function resolveName(userId)
-  local user, err = usersService.read(userId)
-
-  if err then
-    log.error(err)
-  end
-
-  if user then
-    return userMention(user)
-  end
-
-  return '<code>#'..userId..'</code>'
-end
 
 --- Страница списка лайкнувших пользователя ownerId.
 -- @tparam number ownerId чьи полученные лайки показываем
@@ -55,7 +38,7 @@ function render.likers(ownerId, page)
 
   local lines = {
     TITLE:f({
-      name = resolveName(ownerId),
+      name = userMentionById(ownerId),
       page = page,
       total = total,
     }),
@@ -74,7 +57,7 @@ function render.likers(ownerId, page)
 
       table.insert(lines, ROW:f({
         rank = rank,
-        name = resolveName(likingId),
+        name = userMentionById(likingId),
       }))
     end
   end

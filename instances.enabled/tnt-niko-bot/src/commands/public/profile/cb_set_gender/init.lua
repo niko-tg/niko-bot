@@ -5,22 +5,13 @@ local bot = require('bot')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
 local render = require('src.commands.public.profile.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_set_gender' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'gender', 'owner' },
 })
-
---- Редактирует текущее сообщение в переданный view { text, keyboard }.
-local function editView(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления

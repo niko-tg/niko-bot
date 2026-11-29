@@ -7,6 +7,7 @@ local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local items = require('src.gathering.items')
 local separateNumbers = require('src.utils.separateNumbers')
+local commandArgs = require('src.utils.commandArgs')
 local usersService = require('src.services.users')
 local gatheringService = require('src.services.gathering')
 
@@ -62,16 +63,6 @@ local NOT_FOUND = [[
 🤔 Не понял что продать: ${query}
 Название бери из /inv]]
 
---- Аргументы команды без самого слова-команды.
-local function parseArgs(text)
-  local tokens = {}
-  for word in text:gmatch('%S+') do
-    table.insert(tokens, word)
-  end
-  table.remove(tokens, 1)
-  return tokens
-end
-
 --- Продать всё.
 local function sellAll(ctx, user_id)
   local result, err = gatheringService.sellAll(user_id)
@@ -123,7 +114,7 @@ end
 function command.call(ctx)
   local user = command.user
 
-  local tokens = parseArgs(ctx.message.text)
+  local tokens = commandArgs.tokens(ctx.message.text)
   if #tokens == 0 then
     ctx:replyToMessage(USAGE)
     return

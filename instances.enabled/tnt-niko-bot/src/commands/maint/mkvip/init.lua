@@ -12,6 +12,7 @@ local log = require('log')
 local Command = require('bot.classes.Command')
 local hdec = require('bot.libs.hdec')
 local parseUnit = require('src.utils.parseUnit')
+local commandArgs = require('src.utils.commandArgs')
 local resolveTargetUser = require('src.utils.resolveTargetUser')
 local vipUsersService = require('src.services.vip_users')
 local notifyVipActivated = require('src.notifications.vipActivated')
@@ -38,19 +39,6 @@ ${sep}
 ⏳ До: <code>${untilDate}</code>
 ]]
 
---- Разбор аргументов вида key=value из текста команды.
--- @tparam string text текст сообщения
--- @treturn table пары ключ-значение
-local function parseArgs(text)
-  local args = {}
-
-  for key, value in text:gmatch('([%w_]+)=(%S+)') do
-    args[key] = value
-  end
-
-  return args
-end
-
 --- Условие поиска пользователя по разобранным аргументам.
 -- @tparam table args пары ключ-значение
 -- @treturn table { user_id, username }
@@ -64,7 +52,7 @@ end
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
-  local args = parseArgs(ctx.message.text)
+  local args = commandArgs.keyValues(ctx.message.text)
 
   -- Должен быть указан таргет и срок
   if (not args.user_id and not args.username) or not args.date then

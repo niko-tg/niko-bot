@@ -9,6 +9,8 @@ local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 local friendsService = require('src.services.friends')
 local usersService = require('src.services.users')
 local chatsService = require('src.services.chats')
+local userMentionById = require('src.render.userMentionById')
+local chatLink = require('src.render.chatLink')
 
 local PER_PAGE = 10
 local BUTTON_NAME_MAX = 25
@@ -45,21 +47,6 @@ local DELETED = '✅ Удалён из друзей'
 
 local render = {}
 
---- Имя пользователя для строки (или плейсхолдер, если записи в БД нет).
-local function resolveName(userId)
-  local user, err = usersService.read(userId)
-
-  if err then
-    log.error(err)
-  end
-
-  if user then
-    return hdec.user(user)
-  end
-
-  return '<code>#'..userId..'</code>'
-end
-
 --- Имя для подписи кнопки: чистый текст, в кнопках разметка не парсится.
 local function resolveButtonName(userId)
   local user, err = usersService.read(userId)
@@ -94,14 +81,7 @@ local function resolveChatName(chatId)
   end
 
   if chat then
-    local title = (chat.title ~= nil and chat.title ~= '') and chat.title
-      or ('#'..tostring(chatId))
-
-    if type(chat.username) == 'string' and chat.username ~= '' then
-      return hdec.url('https://t.me/'..chat.username, title)
-    end
-
-    return hdec.escape(title)
+    return chatLink(chat, chatId)
   end
 
   return '<code>#'..chatId..'</code>'
@@ -269,7 +249,7 @@ end
 -- @treturn[1] table { text, keyboard }
 -- @treturn[2] table err
 function render.confirmDelete(friendId, page)
-  local text = CONFIRM:f({ friend = resolveName(friendId) })
+  local text = CONFIRM:f({ friend = userMentionById(friendId, { ignore_privacy = true }) })
 
   local keyboard = inlineCallbackKeyboard({
     {

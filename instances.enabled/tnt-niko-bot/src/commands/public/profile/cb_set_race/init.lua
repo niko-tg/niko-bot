@@ -6,22 +6,13 @@ local races = require('src.dict.races')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
 local render = require('src.commands.public.profile.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_set_race' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'race', 'owner', 'mode' },
 })
-
---- Редактирует текущее сообщение в переданный view { text, keyboard }.
-local function editView(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Экран выбора расы для режима: change -> приглашение команды, иначе профиль.
 local function choiceView(ctx, user, mode)

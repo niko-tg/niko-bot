@@ -12,22 +12,12 @@ local usersService = require('src.services.users')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
+local copyMap = require('src.utils.copyMap')
 
 local clamp = petLogic.clamp
 local state = states.state
 
 local service = {}
-
---- Поверхностная копия map (для правки tuple-полей перед записью).
-local function copyMap(source)
-  local out = {}
-  if source then
-    for key, value in pairs(source) do
-      out[key] = value
-    end
-  end
-  return out
-end
 
 --- Колонка валюты по строковому типу цены.
 local function currencyColumn(currency)

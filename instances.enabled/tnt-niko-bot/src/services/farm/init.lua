@@ -17,17 +17,9 @@ local gatheringService = require('src.services.gathering')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
+local copyMap = require('src.utils.copyMap')
 
 local service = {}
-
---- Map -> копия как обычная Lua-таблица (для правки внутри транзакции).
-local function copyMap(map)
-  local copy = {}
-  for key, value in pairs(map or {}) do
-    copy[key] = value
-  end
-  return copy
-end
 
 --- Число грядок по уровню фермы: база + одна за каждые slots_per_level уровней,
 -- не выше max_slots.

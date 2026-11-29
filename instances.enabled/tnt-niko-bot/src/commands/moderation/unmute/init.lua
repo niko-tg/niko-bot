@@ -12,6 +12,7 @@ local hdec = require('bot.libs.hdec')
 local auth = require('src.auth')
 local userInChatService = require('src.services.user_in_chat')
 local resolveTargetUser = require('src.utils.resolveTargetUser')
+local commandArgs = require('src.utils.commandArgs')
 local missingRightsWarner = require('src.utils.missingRightsWarner')
 local tgErrors = require('src.utils.tgErrors')
 
@@ -54,38 +55,6 @@ ${sep}
 👤 ${user} [<code>${userId}</code>]
 ]]
 
---- Разбирает токен в таргет: @username -> { username }, число -> { user_id }.
-local function asTarget(value)
-  if value:sub(1, 1) == '@' then
-    return { username = value:sub(2):lower() }
-  end
-
-  local id = tonumber(value)
-  if id then
-    return { user_id = id }
-  end
-
-  return nil
-end
-
---- Разбирает токены после "/unmute".
--- Возвращает target = { user_id = N } | { username = "x" } | nil.
-local function parseArgs(text)
-  local tokens = {}
-  for token in text:gmatch('%S+') do
-    table.insert(tokens, token)
-  end
-
-  -- Первый токен - сама команда /unmute, отбрасываем
-  table.remove(tokens, 1)
-
-  if #tokens == 0 then
-    return nil
-  end
-
-  return asTarget(tokens[1])
-end
-
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
@@ -94,7 +63,7 @@ function command.call(ctx)
   local chat = command.chat
   local actor = command.user
 
-  local target = parseArgs(message.text)
+  local target = commandArgs.firstTarget(message.text)
 
   -- Если таргет не указан явно - берём из reply
   if not target and reply and reply.from then

@@ -1,6 +1,5 @@
 --- Рендер топов: меню выбора и страницы лидербордов.
 --
-local log = require('log')
 local hdec = require('bot.libs.hdec')
 local chat_type = require('bot.enums.chat_type')
 local pagination = require('bot.utils.pagination')
@@ -8,7 +7,8 @@ local separateNumbers = require('src.utils.separateNumbers')
 local timeToDays = require('src.utils.timeToDays')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 local usersService = require('src.services.users')
-local userMention = require('src.render.userMention')
+local userMentionById = require('src.render.userMentionById')
+local chatLink = require('src.render.chatLink')
 local transactionsService = require('src.services.transactions')
 local userInChatService = require('src.services.user_in_chat')
 local chatsService = require('src.services.chats')
@@ -37,31 +37,9 @@ local BACK_ROW = {
 
 local render = {}
 
---- Имя юзера для строки топа (или плейсхолдер, если в БД его нет).
-local function resolveName(userId)
-  local user, err = usersService.read(userId)
-
-  if err then
-    log.error(err)
-  end
-
-  if user then
-    return userMention(user)
-  end
-
-  return '<code>#'..userId..'</code>'
-end
-
 --- Имя чата для строки топа: ссылка t.me/<username> для публичных, иначе title.
 local function resolveChatName(entry)
-  local title = (entry.title ~= nil and entry.title ~= '') and entry.title
-    or ('#'..tostring(entry.chat_id))
-
-  if type(entry.username) == 'string' and entry.username ~= '' then
-    return hdec.url('https://t.me/'..entry.username, title)
-  end
-
-  return hdec.escape(title)
+  return chatLink(entry, entry.chat_id)
 end
 
 --- Меню выбора топа. 'Активные' - только в группе.
@@ -179,7 +157,7 @@ end
 -- @tparam string which для навигации; title; entries (строки топа); total; page; formatEntry
 local function renderPage(which, title, entries, total, page, formatEntry, formatName)
   formatName = formatName or function(entry)
-    return resolveName(entry.user_id)
+    return userMentionById(entry.user_id)
   end
 
   local lines = { '🏆 <b>'..title..'</b> | стр. '..page, hdec.sep }
@@ -291,7 +269,7 @@ local function marriages(page, chatId)
   return renderPage('marriages', 'Топ браков', entries, total, page, function(entry)
     return timeToDays(entry.created.timestamp)..' дн.'
   end, function(entry)
-    return resolveName(entry.user_id)..' 💍 '..resolveName(entry.partner_id)
+    return userMentionById(entry.user_id)..' 💍 '..userMentionById(entry.partner_id)
   end)
 end
 

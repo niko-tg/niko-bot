@@ -3,6 +3,7 @@
 local hdec = require('bot.libs.hdec')
 local config = require('conf.config')
 local separateNumbers = require('src.utils.separateNumbers')
+local countdown = require('src.utils.countdown')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 
 local CLOSED = '⬜'
@@ -57,15 +58,6 @@ Cтавка ${bid}р
 --- Множитель в виде строки "2.42".
 local function fmtMult(mult)
   return ('%.2f'):format(mult)
-end
-
---- Остаток времени сессии в виде "M:SS".
-local function formatRemaining(sec)
-  if sec < 0 then
-    sec = 0
-  end
-
-  return ('%d:%02d'):format(math.floor(sec / 60), sec % 60)
 end
 
 --- Кол-во вскрытых клеток в map opened.
@@ -243,7 +235,7 @@ function render.board(session, remainingSec)
     gem = GEM,
     mult = fmtMult(mult),
     next = nextFragment,
-    remaining = formatRemaining(remainingSec or 0),
+    remaining = countdown.ms(remainingSec or 0),
     sep = hdec.sep,
   })
 

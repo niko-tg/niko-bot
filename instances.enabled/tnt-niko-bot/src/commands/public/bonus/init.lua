@@ -2,9 +2,9 @@
 --
 local log = require('log')
 local Command = require('bot.classes.Command')
-local chat_type = require('bot.enums.chat_type')
 local config = require('conf.config')
 local render = require('src.commands.public.bonus.render')
+local replyInGroup = require('src.utils.replyInGroup')
 local usersService = require('src.services.users')
 local vipUsersService = require('src.services.vip_users')
 local userGameStatsService = require('src.services.user_game_stats')
@@ -16,17 +16,6 @@ local command = Command:new({
     Command.enum.NO_REPLY,
   },
 })
-
---- Ответ на команду: в группе реплаем (видно, кому бонус), в ЛС обычным сообщением.
--- @tparam table ctx контекст обновления
--- @tparam string text текст ответа
-local function respond(ctx, text)
-  if ctx:getChatType() == chat_type.PRIVATE then
-    ctx:reply(text)
-  else
-    ctx:replyToMessage(text)
-  end
-end
 
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
@@ -43,7 +32,7 @@ function command.call(ctx)
 
   -- Уже получал в текущем окне - показываем обратный отсчёт.
   if not claim.granted then
-    respond(ctx, render.alreadyClaimed(claim.lastBonusAt + bonus.cooldown))
+    replyInGroup(ctx, render.alreadyClaimed(claim.lastBonusAt + bonus.cooldown))
     return
   end
 
@@ -79,7 +68,7 @@ function command.call(ctx)
     end
   end
 
-  respond(ctx, render.claimed(amount, newBalance, crystals))
+  replyInGroup(ctx, render.claimed(amount, newBalance, crystals))
 end
 
 return command

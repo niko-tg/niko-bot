@@ -2,31 +2,19 @@
 -- Ownership проверяется здесь (cb_game освобождён от isSameUser в onCallbackQuery).
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
 local gamingService = require('src.services.gaming_sessions')
 local render = require('src.commands.public.game.render')
 local getErrType = require('src.utils.services.getErrType')
 local services_error_type = require('src.enums.services.services_error_type')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_game' },
   flags = { Command.enum.CALLBACK, Command.enum.MULTI_USER },
   arguments_schema = { 'action', 'game_type', 'initiator', 'opponent', 'bid' },
 })
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Занят ли игрок активной сессией.
 -- @tparam number user_id id игрока
@@ -70,7 +58,7 @@ function command.call(ctx)
     end
 
     ctx:answer()
-    edit(ctx, render.invite(presser, opponent, gameType, bid))
+    editView(ctx, render.invite(presser, opponent, gameType, bid))
     return
   end
 
@@ -86,7 +74,7 @@ function command.call(ctx)
   if action == 'decline' then
     ctx:answer('Отклонено')
 
-    edit(ctx, { text = '❌ Игра отклонена.' })
+    editView(ctx, { text = '❌ Игра отклонена.' })
     return
   end
 
@@ -98,7 +86,7 @@ function command.call(ctx)
         show_alert = true,
       })
 
-      edit(ctx, { text = '🎮 Игра отменена: кто-то уже играет.' })
+      editView(ctx, { text = '🎮 Игра отменена: кто-то уже играет.' })
       return
     end
 
@@ -112,7 +100,7 @@ function command.call(ctx)
           show_alert = true,
         })
 
-        edit(ctx, { text = '💸 Игра отменена: недостаточно средств.' })
+        editView(ctx, { text = '💸 Игра отменена: недостаточно средств.' })
         return
       end
 
@@ -123,7 +111,7 @@ function command.call(ctx)
         show_alert = true,
       })
 
-      edit(ctx, { text = '⚠️ Игра отменена: внутренняя ошибка.' })
+      editView(ctx, { text = '⚠️ Игра отменена: внутренняя ошибка.' })
       return
     end
 
@@ -146,14 +134,14 @@ function command.call(ctx)
         show_alert = true,
       })
 
-      edit(ctx, { text = '⚠️ Не удалось начать игру.' })
+      editView(ctx, { text = '⚠️ Не удалось начать игру.' })
       return
     end
 
     local initiator = usersService.read(initiatorId)
 
     ctx:answer('Игра началась! 🎮')
-    edit(ctx, render.gameStart(initiator or presser, presser, gameType, bid))
+    editView(ctx, render.gameStart(initiator or presser, presser, gameType, bid))
     return
   end
 end

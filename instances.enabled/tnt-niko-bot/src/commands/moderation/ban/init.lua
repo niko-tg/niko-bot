@@ -16,6 +16,7 @@ local hdec = require('bot.libs.hdec')
 local auth = require('src.auth')
 local userInChatService = require('src.services.user_in_chat')
 local resolveTargetUser = require('src.utils.resolveTargetUser')
+local commandArgs = require('src.utils.commandArgs')
 local parseUntilDate = require('src.utils.parseUntilDate')
 local missingRightsWarner = require('src.utils.missingRightsWarner')
 local tgErrors = require('src.utils.tgErrors')
@@ -47,54 +48,6 @@ ${sep}
 ⏳ ${duration}
 ]]
 
---- Разбирает токен в таргет: @username -> { username }, число -> { user_id }.
-local function asTarget(value)
-  if value:sub(1, 1) == '@' then
-    return { username = value:sub(2):lower() }
-  end
-
-  local id = tonumber(value)
-  if id then
-    return { user_id = id }
-  end
-
-  return nil
-end
-
---- Разбирает токены после "/ban".
--- Возвращает (target, durationStr):
---   target == { user_id = N } | { username = "x" } | nil
---   durationStr - строка для parseUntilDate либо nil
---
--- Контракт:
---   2 токена          - первый таргет, второй длительность
---   1 токен + reply   - длительность для reply-таргета
---   1 токен без reply - таргет, без длительности (перманент)
---   0 токенов         - reply, перманент
-local function parseArgs(text, hasReply)
-  local tokens = {}
-  for token in text:gmatch('%S+') do
-    table.insert(tokens, token)
-  end
-
-  -- Первый токен - сама команда /ban, отбрасываем
-  table.remove(tokens, 1)
-
-  if #tokens == 0 then
-    return nil, nil
-  end
-
-  if #tokens == 1 then
-    if hasReply then
-      return nil, tokens[1]
-    end
-
-    return asTarget(tokens[1]), nil
-  end
-
-  return asTarget(tokens[1]), tokens[2]
-end
-
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
@@ -103,7 +56,7 @@ function command.call(ctx)
   local chat = command.chat
   local actor = command.user
 
-  local target, durationStr = parseArgs(message.text, reply ~= nil)
+  local target, durationStr = commandArgs.targetAndDuration(message.text, reply ~= nil)
 
   -- Если таргет не указан явно - берём из reply
   if not target and reply and reply.from then

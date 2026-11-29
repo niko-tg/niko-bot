@@ -2,31 +2,19 @@
 -- Ownership даёт дефолтный isSameUser-гейт (одиночная игра, не MULTI_USER).
 --
 local log = require('log')
-local bot = require('bot')
 local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
 local vipUsersService = require('src.services.vip_users')
 local userGameStatsService = require('src.services.user_game_stats')
 local render = require('src.commands.public.puzzle.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_puzzle' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action', 'len', 'idx' },
 })
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Генерация последовательности из len разных индексов эмодзи.
 local function genSequence(len)
@@ -81,7 +69,7 @@ local function onStart(ctx, user, len)
   -- Уже есть активный -> возобновляем (не реролл).
   if state.active then
     ctx:answer()
-    edit(ctx, render.resume(state.active))
+    editView(ctx, render.resume(state.active))
     return
   end
 
@@ -113,7 +101,7 @@ local function onStart(ctx, user, len)
   end
 
   ctx:answer()
-  edit(ctx, render.memorize(active))
+  editView(ctx, render.memorize(active))
 end
 
 --- MEMORIZED: 'запомнил' -> фаза 'повтори' (порядок скрыт).
@@ -146,7 +134,7 @@ local function onMemorized(ctx, user)
   end
 
   ctx:answer()
-  edit(ctx, render.recall(active))
+  editView(ctx, render.recall(active))
 end
 
 --- TAP: ввод эмодзи в фазе 'повтори'.
@@ -188,7 +176,7 @@ local function onTap(ctx, user, idx)
       show_alert = true,
     })
 
-    edit(ctx, render.lose(active))
+    editView(ctx, render.lose(active))
     return
   end
 
@@ -223,7 +211,7 @@ local function onTap(ctx, user, idx)
     end
 
     ctx:answer('🧩 Решено!')
-    edit(ctx, render.win(active, xp))
+    editView(ctx, render.win(active, xp))
     return
   end
 
@@ -234,7 +222,7 @@ local function onTap(ctx, user, idx)
   end
 
   ctx:answer()
-  edit(ctx, render.recall(active))
+  editView(ctx, render.recall(active))
 end
 
 --- Точка входа команды.

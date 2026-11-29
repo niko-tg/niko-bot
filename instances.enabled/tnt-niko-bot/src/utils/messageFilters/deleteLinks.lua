@@ -11,33 +11,10 @@ local fiber = require('fiber')
 local bot = require('bot')
 local hdec = require('bot.libs.hdec')
 local auth = require('src.auth')
-local entity_type = require('bot.enums.entity_type')
 local userInChatService = require('src.services.user_in_chat')
 local missingRightsWarner = require('src.utils.missingRightsWarner')
 local tgErrors = require('src.utils.tgErrors')
-
-local LINK_ENTITY_TYPES = {
-  [entity_type.URL] = true,
-  [entity_type.TEXT_LINK] = true,
-}
-
---- Есть ли среди сущностей сообщения ссылки.
--- @tparam ?table entities сущности сообщения
--- @treturn boolean
-local function hasLinks(entities)
-  if not entities then
-    return false
-  end
-
-  for i = 1, #entities do
-    local entity = entities[i]
-    if LINK_ENTITY_TYPES[entity.type] then
-      return true
-    end
-  end
-
-  return false
-end
+local hasLinks = require('src.utils.hasLinks')
 
 local NOTIFICATION_TEMPLATE = [[
 ⚠️ Ограничение чата

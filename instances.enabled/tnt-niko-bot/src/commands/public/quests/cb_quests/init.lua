@@ -1,11 +1,11 @@
 --- Callback контрактов: забрать награду / обновить. Ownership: дефолтный isSameUser.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local separateNumbers = require('src.utils.separateNumbers')
 local gatheringService = require('src.services.gathering')
 local render = require('src.commands.public.quests.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_quests' },
@@ -23,12 +23,7 @@ local function refresh(ctx, user_id)
 
   local view = render.list(state)
 
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
+  editView(ctx, view)
 end
 
 --- Тост о полученной награде.

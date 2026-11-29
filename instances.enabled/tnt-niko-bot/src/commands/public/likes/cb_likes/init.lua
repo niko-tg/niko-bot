@@ -1,9 +1,9 @@
 --- Callback списка лайкнувших: пагинация.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local render = require('src.commands.public.likes.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_likes' },
@@ -34,12 +34,7 @@ function command.call(ctx)
     return
   end
 
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
+  editView(ctx, view)
 end
 
 return command

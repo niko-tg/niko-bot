@@ -3,6 +3,7 @@
 local hdec = require('bot.libs.hdec')
 local config = require('conf.config')
 local separateNumbers = require('src.utils.separateNumbers')
+local countdown = require('src.utils.countdown')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 
 local DONE = '✅'
@@ -52,19 +53,6 @@ ${sep}
 Правильный порядок был:
 ${seq}
 ]]
-
---- Остаток кулдауна в виде HH:MM:SS (ASCII).
-local function formatCountdown(sec)
-  if sec < 0 then
-    sec = 0
-  end
-
-  local hours = math.floor(sec / 3600)
-  local minutes = math.floor((sec % 3600) / 60)
-  local seconds = sec % 60
-
-  return ('%02d:%02d:%02d'):format(hours, minutes, seconds)
-end
 
 --- Эмодзи по индексу.
 local function emoji(index)
@@ -225,7 +213,7 @@ end
 --- Кулдаун: обратный отсчёт до nextTs (unix-секунды).
 function render.cooldown(nextTs)
   return COOLDOWN_TEXT:f({
-    remaining = formatCountdown(nextTs - os.time()),
+    remaining = countdown.hms(nextTs - os.time()),
   })
 end
 

@@ -1,27 +1,15 @@
 --- Навигация справочника команд (callback): меню / категория / закрыть.
 --
-local bot = require('bot')
 local auth = require('src.auth')
 local Command = require('bot.classes.Command')
 local render = require('src.commands.public.commands.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_commands' },
   flags = { Command.enum.CALLBACK },
   arguments_schema = { 'action' },
 })
-
---- Перерисовка меню на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function editView(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления

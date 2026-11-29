@@ -17,17 +17,9 @@ local userGameStatsService = require('src.services.user_game_stats')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
+local copyMap = require('src.utils.copyMap')
 
 local service = {}
-
---- Map -> копия как обычная Lua-таблица (для правки внутри транзакции).
-local function copyMap(map)
-  local copy = {}
-  for key, value in pairs(map or {}) do
-    copy[key] = value
-  end
-  return copy
-end
 
 --- Навыки добычи хранятся в user_game_stats.stats.gathering[activity] = { xp, level }.
 -- Уровень гейтит редкий лут (min_level) и слегка повышает улов.

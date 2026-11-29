@@ -2,6 +2,7 @@
 --
 local hdec = require('bot.libs.hdec')
 local separateNumbers = require('src.utils.separateNumbers')
+local countdown = require('src.utils.countdown')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 
 local BAR_FILLED = '█'
@@ -51,15 +52,6 @@ local function hpBar(hp, hpMax)
   return BAR_FILLED:rep(filled)..BAR_EMPTY:rep(BAR_SEGMENTS - filled)
 end
 
---- Остаток времени в виде "M:SS".
-local function formatRemaining(sec)
-  if sec < 0 then
-    sec = 0
-  end
-
-  return ('%d:%02d'):format(math.floor(sec / 60), sec % 60)
-end
-
 --- Топ-3 по урону для карточки.
 -- @tparam table hits модели boss_hit по убыванию урона
 local function topFragment(hits)
@@ -81,7 +73,7 @@ end
 
 local render = {}
 
-render.formatRemaining = formatRemaining
+render.formatRemaining = countdown.ms
 
 --- Клавиатура боя: одна кнопка удара.
 local function battleKeyboard()
@@ -124,7 +116,7 @@ function render.card(session, bossInfo, remainingSec, hits, lastHit)
       hp = separateNumbers(session.hp),
       hp_max = separateNumbers(session.hp_max),
       reward = separateNumbers(bossInfo.reward),
-      remaining = formatRemaining(remainingSec),
+      remaining = countdown.ms(remainingSec),
       last_hit = lastHitFragment,
       top = topFragment(hits),
       sep = hdec.sep,

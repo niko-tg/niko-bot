@@ -1,11 +1,11 @@
 --- Callback крафта: сделать рецепт / обновить. Ownership: дефолтный isSameUser.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local inventoryService = require('src.services.inventory')
 local gatheringService = require('src.services.gathering')
 local render = require('src.commands.public.craft.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_craft' },
@@ -23,12 +23,7 @@ local function refresh(ctx, user_id)
 
   local view = render.list(inv)
 
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
+  editView(ctx, view)
 end
 
 --- Точка входа команды.

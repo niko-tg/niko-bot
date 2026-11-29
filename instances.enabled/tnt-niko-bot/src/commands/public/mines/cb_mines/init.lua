@@ -2,7 +2,6 @@
 -- Ownership даёт дефолтный isSameUser-гейт (одиночная игра, не MULTI_USER).
 --
 local log = require('log')
-local bot = require('bot')
 local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
@@ -10,6 +9,7 @@ local mineSessionsService = require('src.services.mine_sessions')
 local render = require('src.commands.public.mines.render')
 local getErrType = require('src.utils.services.getErrType')
 local services_error_type = require('src.enums.services.services_error_type')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_mines' },
@@ -17,22 +17,10 @@ local command = Command:new({
   arguments_schema = { 'action', 'bid', 'mines', 'pos' },
 })
 
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
-
 --- Перерисовка доски с актуальным остатком времени сессии.
 local function showBoard(ctx, session)
   local remaining = config.mines.ttl - (os.time() - session.created.timestamp)
-  edit(ctx, render.board(session, remaining))
+  editView(ctx, render.board(session, remaining))
 end
 
 --- XP за победу: от размера ставки, с нижним порогом. max(xp_min, floor(bid / xp_per)).
@@ -68,7 +56,7 @@ local function cashout(ctx, session)
   mineSessionsService.delete(session.user_id)
 
   ctx:answer('🍾 Забрал выигрыш!')
-  edit(ctx, render.win(session, payout))
+  editView(ctx, render.win(session, payout))
 end
 
 --- START: выбор риска -> резерв ставки и создание партии (как cb_game.accept).
@@ -97,7 +85,7 @@ local function onStart(ctx, user, bid, mines)
         show_alert = true,
       })
 
-      edit(ctx, {
+      editView(ctx, {
         text = '💸 Партия отменена: недостаточно средств.',
       })
 
@@ -111,7 +99,7 @@ local function onStart(ctx, user, bid, mines)
       show_alert = true,
     })
 
-    edit(ctx, {
+    editView(ctx, {
       text = '⚠️ Партия отменена: внутренняя ошибка.',
     })
 
@@ -138,7 +126,7 @@ local function onStart(ctx, user, bid, mines)
       show_alert = true,
     })
 
-    edit(ctx, {
+    editView(ctx, {
       text = '⚠️ Не удалось начать игру',
     })
 
@@ -183,7 +171,7 @@ local function onOpen(ctx, user, session, pos)
       show_alert = true,
     })
 
-    edit(ctx, render.lose(session, pos))
+    editView(ctx, render.lose(session, pos))
     return
   end
 

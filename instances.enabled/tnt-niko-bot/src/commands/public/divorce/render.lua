@@ -1,11 +1,9 @@
 --- Рендер развода: подтверждение и исходы.
 --
-local log = require('log')
 local hdec = require('bot.libs.hdec')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
 local marriagesService = require('src.services.marriages')
-local usersService = require('src.services.users')
-local userMention = require('src.render.userMention')
+local userMentionById = require('src.render.userMentionById')
 
 local CONFIRM = [[
 💔 <b>Развод</b>
@@ -24,21 +22,6 @@ local SAVED = '❤️ Брак сохранён'
 
 local render = {}
 
---- Имя пользователя для строки (или плейсхолдер, если записи в БД нет).
-local function resolveName(userId)
-  local user, err = usersService.read(userId)
-
-  if err then
-    log.error(err)
-  end
-
-  if user then
-    return userMention(user)
-  end
-
-  return '<code>#'..userId..'</code>'
-end
-
 --- Подтверждение развода вызвавшего: партнёр + кнопки да/нет.
 -- Если брака нет - сообщение об этом без кнопок.
 -- @tparam number ownerId
@@ -56,7 +39,7 @@ function render.confirm(ownerId)
 
   local text = CONFIRM:f({
     sep = hdec.sep,
-    partner = resolveName(marriage.partner_id),
+    partner = userMentionById(marriage.partner_id),
   })
 
   local keyboard = inlineCallbackKeyboard({

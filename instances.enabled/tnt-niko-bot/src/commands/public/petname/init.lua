@@ -6,6 +6,7 @@ local utf8 = require('utf8')
 local hdec = require('bot.libs.hdec')
 local Command = require('bot.classes.Command')
 local petsService = require('src.services.pets')
+local hasLinks = require('src.utils.hasLinks')
 
 local command = Command:new({
   commands = { '/petname', 'кличка' },
@@ -37,22 +38,6 @@ local RENAMED = [[
   ╰ ${name}
 ]]
 
---- Есть ли среди сущностей сообщения ссылка (url или встроенная text_link).
-local function hasLink(entities)
-  if not entities then
-    return false
-  end
-
-  for i = 1, #entities do
-    local entity = entities[i]
-    if entity.type == 'url' or entity.type == 'text_link' then
-      return true
-    end
-  end
-
-  return false
-end
-
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
@@ -73,7 +58,7 @@ function command.call(ctx)
     return
   end
 
-  if hasLink(ctx:getEntities()) then
+  if hasLinks(ctx:getEntities()) then
     ctx:replyToMessage(NO_LINKS)
     return
   end

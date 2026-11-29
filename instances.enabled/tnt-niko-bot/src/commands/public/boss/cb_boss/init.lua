@@ -5,7 +5,6 @@
 -- вызов, чей удар получил статус KILLED.
 --
 local log = require('log')
-local bot = require('bot')
 local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local bosses = require('src.dict.bosses')
@@ -14,6 +13,7 @@ local bossSessionsService = require('src.services.boss_sessions')
 local damage = require('src.commands.public.boss.damage')
 local render = require('src.commands.public.boss.render')
 local separateNumbers = require('src.utils.separateNumbers')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_boss' },
@@ -22,18 +22,6 @@ local command = Command:new({
 })
 
 local results = bossSessionsService.result
-
---- Перерисовка карточки на месте (правка исходного сообщения).
--- @tparam table ctx контекст обновления
--- @tparam table view { text, keyboard }
-local function edit(ctx, view)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
-end
 
 --- Раздача пула: каждому пропорционально урону, добившему - бонус и шанс
 -- кристалла. XP от личной выплаты (как в минах). Ошибки начислений не
@@ -113,7 +101,7 @@ local function payoutVictory(ctx, killer, bossInfo)
     show_alert = true,
   })
 
-  edit(ctx, render.victory(bossInfo, rewards, {
+  editView(ctx, render.victory(bossInfo, rewards, {
     name = killer.first_name,
     bonus = killerBonus,
     got_crystal = gotCrystal,
@@ -209,7 +197,7 @@ function command.call(ctx)
   session.hp = result.hp
   local remaining = config.boss.ttl - (os.time() - session.created.timestamp)
 
-  edit(ctx, render.card(session, bossInfo, remaining, hits, {
+  editView(ctx, render.card(session, bossInfo, remaining, hits, {
     name = user.first_name,
     damage = dmg,
     is_crit = isCrit,

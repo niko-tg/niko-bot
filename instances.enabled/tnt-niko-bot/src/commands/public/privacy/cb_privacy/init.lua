@@ -1,10 +1,10 @@
 --- Переключение приватности (callback): флипает is_private владельца.
 --
 local log = require('log')
-local bot = require('bot')
 local Command = require('bot.classes.Command')
 local usersService = require('src.services.users')
 local render = require('src.commands.public.privacy.render')
+local editView = require('src.utils.editView')
 
 local command = Command:new({
   commands = { 'cb_privacy' },
@@ -45,12 +45,7 @@ function command.call(ctx)
   ctx:answer(newValue and 'Включено 🔒' or 'Выключено 🔓')
 
   local view = render.view(user)
-  bot:editMessageText({
-    chat_id = ctx:getChatId(),
-    message_id = ctx:getMessageId(),
-    text = view.text,
-    reply_markup = view.keyboard,
-  })
+  editView(ctx, view)
 end
 
 return command
