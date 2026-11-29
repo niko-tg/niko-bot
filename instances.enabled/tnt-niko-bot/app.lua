@@ -175,6 +175,7 @@ commandLoader({
     defcmds = {},
     advusers = {},
     advchats = {},
+    syncchats = {},
   },
 })
 

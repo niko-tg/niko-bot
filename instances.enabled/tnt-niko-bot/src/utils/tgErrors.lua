@@ -82,6 +82,31 @@ function M.isBotBlocked(err)
   return descriptionContains(err, 'bot was blocked by the user')
 end
 
+--- Группа стала супергруппой: у чата новый id.
+-- @treturn ?number новый id из parameters.migrate_to_chat_id, nil - не миграция
+function M.migrateToChatId(err)
+  return err and err.parameters and err.parameters.migrate_to_chat_id
+end
+
+--- Бота кикнули (забанили) в группе/канале:
+-- 403 'Forbidden: bot was kicked from the supergroup chat'.
+function M.isBotKicked(err)
+  return err ~= nil and err.error_code == 403 and descriptionContains(err, 'kicked')
+end
+
+--- Бота в чате нет: кикнули, вышел, чат удалён/не найден или стал супергруппой.
+-- 403 'bot is not a member of the ... chat' / 'the group chat was deleted',
+-- 400 'chat not found' / 'group chat was upgraded to a supergroup chat'.
+function M.isBotNotInChat(err)
+  if not err then
+    return false
+  end
+
+  return err.error_code == 403
+    or M.isChatNotFound(err)
+    or M.migrateToChatId(err) ~= nil
+end
+
 --- ЛС недоступна: юзер заблокировал бота, не начинал с ним диалог,
 -- либо адресат - другой бот (ботам писать ботам нельзя).
 -- Ожидаемые отказы при рассылке в личку - не повод для error-лога.
