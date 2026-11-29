@@ -1,9 +1,12 @@
---- Форматирование оставшегося времени (ASCII). Отрицательное -> 0.
+--- Форматирование оставшегося времени (ASCII).
 --
+-- Отрицательное время показывается как ноль.
+--
+
 local countdown = {}
 
 --- Секунды в 'HH:MM:SS'.
--- @tparam number sec остаток, секунды
+-- @tparam number sec остаток в секундах
 -- @treturn string
 function countdown.hms(sec)
   if sec < 0 then
@@ -18,7 +21,7 @@ function countdown.hms(sec)
 end
 
 --- Секунды в 'M:SS'.
--- @tparam number sec остаток, секунды
+-- @tparam number sec остаток в секундах
 -- @treturn string
 function countdown.ms(sec)
   if sec < 0 then

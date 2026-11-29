@@ -17,7 +17,6 @@ local userGameStatsService = require('src.services.user_game_stats')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
-local copyMap = require('src.utils.copyMap')
 
 local service = {}
 
@@ -292,7 +291,7 @@ function service.claimQuest(user_id, questId)
 
   local _, err = sql.atomic(function()
     local row = box.space.user_game_stats:get(user_id)
-    local statsMap = row and copyMap(row.stats) or {}
+    local statsMap = row and table.copy(row.stats) or {}
     local qd = freshQuests(statsMap.quests)
 
     if qd.claimed[questId] then
@@ -403,7 +402,7 @@ function service.sellAll(user_id)
       return
     end
 
-    local remaining = copyMap(inv.items)
+    local remaining = table.copy(inv.items)
     local total = 0
 
     for id, count in pairs(remaining) do
@@ -456,7 +455,7 @@ function service.sellItem(user_id, id, count)
       return
     end
 
-    local remaining = copyMap(inv.items)
+    local remaining = table.copy(inv.items)
     local have = remaining[id] or 0
     if have <= 0 then
       return
@@ -538,8 +537,8 @@ function service.buy(user_id, itemId)
 
     -- Выдача в инвентарь (создаёт запись, если её ещё нет).
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
-    local toolsMap = inv and copyMap(inv.tools) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
+    local toolsMap = inv and table.copy(inv.tools) or {}
 
     if def.kind == 'tool' then
       toolsMap[itemId] = def.durability
@@ -591,7 +590,7 @@ function service.craft(user_id, recipeId)
 
   local _, err = sql.atomic(function()
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
 
     -- Хватает ли всех входов.
     for i = 1, #recipe.inputs do
@@ -654,8 +653,8 @@ function service.begin(user_id, activityKey, chat_id, isVip)
     end
 
     local inv = box.space.user_inventory:get(user_id)
-    local toolsMap = inv and copyMap(inv.tools) or {}
-    local itemsMap = inv and copyMap(inv.items) or {}
+    local toolsMap = inv and table.copy(inv.tools) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
 
     -- Лучший инструмент из имеющихся (activity.tools идут по возрастанию класса).
     local toolId
@@ -764,8 +763,8 @@ function service.collect(user_id)
     end
 
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
-    local toolsMap = inv and copyMap(inv.tools) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
+    local toolsMap = inv and table.copy(inv.tools) or {}
 
     for i = 1, #rolled.list do
       local drop = rolled.list[i]

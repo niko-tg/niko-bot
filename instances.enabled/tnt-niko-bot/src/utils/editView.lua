@@ -1,10 +1,9 @@
---- Перерисовка карточки на месте (правка исходного сообщения).
---
--- Для callback'ов: правит сообщение с кнопкой, на которую нажали.
+--- Перерисовка карточки на месте для callback-команд.
 --
 local bot = require('bot')
 
---- @tparam table ctx контекст обновления
+--- Правка сообщения с нажатой кнопкой под новый view.
+-- @tparam table ctx контекст callback-обновления
 -- @tparam table view { text, keyboard }
 -- @treturn[1] table ответ Telegram Bot API
 -- @treturn[2] table err

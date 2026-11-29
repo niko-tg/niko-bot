@@ -1,16 +1,18 @@
---- Есть ли среди сущностей сообщения ссылка (url или встроенная text_link).
+--- Проверка сообщения на ссылки.
 --
 local entity_type = require('bot.enums.entity_type')
 
+--- Типы сущностей-ссылок.
 local LINK_ENTITY_TYPES = {
-  [entity_type.URL] = true,
-  [entity_type.TEXT_LINK] = true,
+  [entity_type.URL] = true, -- ссылка текстом
+  [entity_type.TEXT_LINK] = true, -- кликабельный текст со ссылкой
 }
 
---- @tparam ?table entities сущности сообщения (entities или caption_entities)
+--- Есть ли среди сущностей сообщения ссылка.
+-- @tparam ?table entities entities или caption_entities сообщения
 -- @treturn boolean
 local function hasLinks(entities)
-  if not entities then
+  if entities == nil then
     return false
   end
 

@@ -17,7 +17,6 @@ local gatheringService = require('src.services.gathering')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
-local copyMap = require('src.utils.copyMap')
 
 local service = {}
 
@@ -34,7 +33,7 @@ end
 -- @treturn[2] table err
 function service.state(user_id)
   local row = box.space.user_farm:get(user_id)
-  local plots = row and copyMap(row.plots) or {}
+  local plots = row and table.copy(row.plots) or {}
   local level = gatheringService.skillLevel(user_id, 'farm')
   local total = slotCount(level)
   local now = os.time()
@@ -81,8 +80,8 @@ function service.plant(user_id, cropId)
 
   local _, err = sql.atomic(function()
     local farmRow = box.space.user_farm:get(user_id)
-    local plots = farmRow and copyMap(farmRow.plots) or {}
-    local animals = farmRow and copyMap(farmRow.animals) or {}
+    local plots = farmRow and table.copy(farmRow.plots) or {}
+    local animals = farmRow and table.copy(farmRow.animals) or {}
 
     -- Первый свободный слот 1..total (число грядок зависит от уровня).
     local slot
@@ -100,7 +99,7 @@ function service.plant(user_id, cropId)
 
     -- Семя должно быть в инвентаре.
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
     if (itemsMap[crop.seed] or 0) < 1 then
       result.status = 'no_seed'
       return
@@ -147,7 +146,7 @@ function service.collect(user_id, slotIndex)
 
   local _, err = sql.atomic(function()
     local farmRow = box.space.user_farm:get(user_id)
-    local plots = farmRow and copyMap(farmRow.plots) or {}
+    local plots = farmRow and table.copy(farmRow.plots) or {}
     local plot = plots[slot]
 
     if plot == nil then
@@ -172,7 +171,7 @@ function service.collect(user_id, slotIndex)
 
     -- Рюкзак полон (считаем только ресурсы) -> собрать нельзя, надо продать.
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
     if items.resourceWeight(itemsMap) >= config.gathering.capacity then
       result.status = 'full'
       return
@@ -223,7 +222,7 @@ end
 -- @treturn[2] table err
 function service.animalState(user_id)
   local row = box.space.user_farm:get(user_id)
-  local owned = row and copyMap(row.animals) or {}
+  local owned = row and table.copy(row.animals) or {}
   local level = gatheringService.skillLevel(user_id, 'farm')
   local now = os.time()
 
@@ -276,8 +275,8 @@ function service.buyAnimal(user_id, animalId)
 
   local _, err = sql.atomic(function()
     local farmRow = box.space.user_farm:get(user_id)
-    local plots = farmRow and copyMap(farmRow.plots) or {}
-    local owned = farmRow and copyMap(farmRow.animals) or {}
+    local plots = farmRow and table.copy(farmRow.plots) or {}
+    local owned = farmRow and table.copy(farmRow.animals) or {}
 
     if owned[animalId] ~= nil then
       result.status = 'already'
@@ -318,7 +317,7 @@ function service.collectAnimal(user_id, animalId)
 
   local _, err = sql.atomic(function()
     local farmRow = box.space.user_farm:get(user_id)
-    local owned = farmRow and copyMap(farmRow.animals) or {}
+    local owned = farmRow and table.copy(farmRow.animals) or {}
     local state = owned[animalId]
 
     if state == nil then
@@ -333,7 +332,7 @@ function service.collectAnimal(user_id, animalId)
 
     -- Рюкзак полон (считаем только ресурсы) -> собрать нельзя, надо продать.
     local inv = box.space.user_inventory:get(user_id)
-    local itemsMap = inv and copyMap(inv.items) or {}
+    local itemsMap = inv and table.copy(inv.items) or {}
     if items.resourceWeight(itemsMap) >= config.gathering.capacity then
       result.status = 'full'
       return

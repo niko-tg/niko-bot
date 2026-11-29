@@ -1,7 +1,8 @@
---- Перевод валюты или кристаллов другому участнику ответом на его сообщение.
+--- Перевод денег или кристаллов другому участнику.
 --
--- Ответ на сообщение + "дать 10к" -> переводит 10000 автору сообщения.
--- Ответ на сообщение + "дать 5 кристаллов" / "дать кристаллы 5" -> 5 💎.
+-- Команда отправляется ответом на сообщение получателя:
+  -- 'дать 10к' - 10.000р.
+  -- 'дать 5 кристаллов', 'дать кристаллы 5', 'дать 5 кр', 'дать 5💎' - 5 кристаллов.
 --
 local log = require('log')
 local utf8 = require('utf8')
@@ -37,7 +38,7 @@ ${title}
   ╰ Кому: ${user_reply}
 ]]
 
--- Что переводим: колонка в users, функция перевода и тексты.
+--- Что переводится: колонка в users, функция перевода и тексты.
 local CURRENCIES = {
   money = {
     column = 'balance',
@@ -59,7 +60,19 @@ local CURRENCIES = {
   },
 }
 
---- Слово-маркер кристаллов: 'кристалл', 'кристаллы', 'кристаллов', 'кр', '💎'.
+--- Слова-маркеры кристаллов.
+-- Список закрытый: по префиксу 'крист' под кристаллы попали бы имена вроде 'Кристине'.
+local CRYSTAL_WORDS = {
+  ['кр'] = true,
+  ['💎'] = true,
+  ['кристалл'] = true,
+  ['кристалла'] = true,
+  ['кристаллов'] = true,
+  ['кристаллы'] = true,
+}
+
+--- Слово-маркер кристаллов.
+-- Регистр и точка или запятая в конце не учитываются: 'Кристаллы', 'кр.'.
 -- @tparam ?string token
 -- @treturn boolean
 local function isCrystalWord(token)
@@ -67,11 +80,12 @@ local function isCrystalWord(token)
     return false
   end
 
-  local word = utf8.lower(token)
-  return word == 'кр' or word == '💎' or word:sub(1, #'крист') == 'крист'
+  local word = utf8.lower(token):gsub('[%.,!]+$', '')
+  return CRYSTAL_WORDS[word] == true
 end
 
---- Количество кристаллов: только целое >= 1 цифрами (без '10к', дробей, '1e3').
+--- Количество кристаллов из токена.
+-- Только целое от 1, записанное цифрами: '10к', дроби и '1e3' не проходят.
 -- @tparam ?string token
 -- @treturn ?number
 local function parseCount(token)
@@ -87,17 +101,19 @@ local function parseCount(token)
   return count
 end
 
---- Разбирает аргументы после "дать".
---   'дать 10к'            -> 'money', 10000
---   'дать 5 кристаллов'   -> 'crystals', 5
---   'дать кристаллы 5'    -> 'crystals', 5
---   'дать 5💎'            -> 'crystals', 5
+--- Что и сколько переводится.
+-- Примеры:
+  -- 'дать 10к' -> 'money', 10000.
+  -- 'дать 5 кристаллов' -> 'crystals', 5.
+  -- 'дать кристаллы 5' -> 'crystals', 5.
+  -- 'дать 5💎' -> 'crystals', 5.
 -- @tparam string text текст сообщения
 -- @treturn string 'money' | 'crystals'
--- @treturn ?number сумма / количество, nil - не разобрали
+-- @treturn ?number сумма или количество, nil - не разобрано
 local function parseArgs(text)
   local tokens = commandArgs.tokens(text)
-  local first, second = tokens[1], tokens[2]
+  local first = tokens[1]
+  local second = tokens[2]
 
   if isCrystalWord(first) then
     return 'crystals', parseCount(second)
@@ -126,7 +142,7 @@ function command.call(ctx)
   local message = ctx.message
   local reply = message.reply_to_message
 
-  -- Флаг REPLY в preCallCommand не enforced - проверяем здесь.
+  -- Флаг REPLY в preCallCommand не проверяется.
   if not reply or not reply.from then
     ctx:replyToMessage(USAGE)
     return
@@ -155,13 +171,13 @@ function command.call(ctx)
   local have = sender[currency.column]
 
   if have < amount then
-    ctx:replyToMessage(currency.insufficient..'\n'..currency.funds:f({ value = separateNumbers(have) }))
+    ctx:replyToMessage(currency.insufficient
+      .. '\n' .. currency.funds:f({ value = separateNumbers(have) }))
     return
   end
 
-  -- Гарантируем запись получателя: мог писать только обычные сообщения,
-  -- без команд (users-запись создаёт preCallCommand, а не onChatMessage).
-  -- На update баланс не трогается (нет в data), на insert - дефолт.
+  -- Запись получателя может отсутствовать: её создаёт preCallCommand, а получатель мог не вызывать команд.
+  -- При обновлении баланс не меняется, при вставке ставится дефолтный.
   local _, ensureErr = usersService.upsert(recipient)
   if ensureErr then
     log.error(ensureErr)
@@ -169,11 +185,11 @@ function command.call(ctx)
     return
   end
 
-  -- Атомарный перевод.
+  -- Атомарный перевод
   local _, transferErr = currency.transfer(sender.id, recipient.id, amount)
   if transferErr then
-    -- Пре-чек выше смотрел на command.user - к моменту транзакции средства
-    -- могли уйти (параллельные переводы/игры). Штатный отказ, в лог не пишем.
+    -- Проверка выше смотрела на command.user, а к транзакции средства могли уйти в параллельные переводы и игры.
+    -- Это штатный отказ, в лог он не пишется.
     if getErrType(transferErr) == services_error_type.INSUFFICIENT_FUNDS then
       ctx:replyToMessage(currency.insufficient)
       return

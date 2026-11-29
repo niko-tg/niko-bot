@@ -12,7 +12,6 @@ local usersService = require('src.services.users')
 
 local services_error_type = require('src.enums.services.services_error_type')
 local setErrType = require('src.utils.services.setErrType')
-local copyMap = require('src.utils.copyMap')
 
 local clamp = petLogic.clamp
 local state = states.state
@@ -250,7 +249,7 @@ end
 --- Списание одного зоотовара из pet_supplies (box: поле-map).
 local function consumeSupply(user_id, supplyId)
   local row = box.space.pet_supplies:get(user_id)
-  local items = row and copyMap(row.items) or {}
+  local items = row and table.copy(row.items) or {}
 
   items[supplyId] = (items[supplyId] or 0) - 1
   if items[supplyId] <= 0 then
@@ -437,7 +436,7 @@ function service.buySupply(user_id, supplyId)
     ))
 
     local row = box.space.pet_supplies:get(user_id)
-    local items = row and copyMap(row.items) or {}
+    local items = row and table.copy(row.items) or {}
     items[supplyId] = (items[supplyId] or 0) + item.count
     items = setmetatable(items, { __serialize = 'map' })
 

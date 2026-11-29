@@ -1,13 +1,13 @@
 --- /syncchats - обход всех чатов: title, username, число участников и статус бота.
--- MAINTENANCE: только создатель бота (гейт в preCallCommand).
 --
--- Обход идёт в фоне. Ход и итоги - в одном сообщении, оно обновляется.
+-- Только для создателя бота, гейт в preCallCommand.
+-- Обход идёт в фоне, ход и итоги выводятся в одном обновляемом сообщении.
 -- Одновременно идёт только один обход.
 --
 local log = require('log')
-local bot = require('bot')
 local fiber = require('fiber')
 local clock = require('clock')
+local bot = require('bot')
 local Command = require('bot.classes.Command')
 local chatsService = require('src.services.chats')
 local sync = require('src.commands.maint.syncchats.sync')
@@ -18,19 +18,19 @@ local command = Command:new({
   flags = { Command.enum.MAINTENANCE },
 })
 
--- Идёт ли обход сейчас (на весь инстанс).
-local running = false
+local running = false -- идёт ли обход, на весь инстанс
 
 --- Обход в фоне с обновлением сообщения-отчёта.
--- @tparam number chatId куда слать отчёт
--- @tparam ?number messageId сообщение-отчёт (nil - отчёт не отправился)
+-- @tparam number chatId чат для отчёта
+-- @tparam ?number messageId сообщение-отчёт, nil - отчёт не отправился
 -- @tparam table ids id чатов
 local function runInBackground(chatId, messageId, ids)
   local started = clock.monotonic()
 
-  --- Правка отчёта. Ошибки правки (в т.ч. 429) не важны - следующая правка догонит.
+  --- Правка отчёта.
+  -- Ошибки правки, в том числе 429, не важны: следующая правка догонит.
   local function edit(text)
-    if not messageId then
+    if messageId == nil then
       return
     end
 
@@ -63,8 +63,8 @@ local function runInBackground(chatId, messageId, ids)
   local text = render.report(result, duration)
   edit(text)
 
-  -- Отчёт не отправился в начале - присылаем итог отдельно.
-  if not messageId then
+  -- Если отчёт не отправился в начале, итог приходит отдельным сообщением.
+  if messageId == nil then
     bot:sendMessage({ chat_id = chatId, text = text })
   end
 end
@@ -89,9 +89,16 @@ function command.call(ctx)
     return
   end
 
+  -- Флаг ставится до первого запроса: иначе два быстрых вызова оба прошли бы проверку.
   running = true
 
-  local progress = ctx:replyToMessage(render.report(sync.newStats(#ids)))
+  local ok, progress = pcall(ctx.replyToMessage, ctx, render.report(sync.newStats(#ids)))
+  if not ok then
+    running = false
+    log.error('[syncChats] report not sent: %s', tostring(progress))
+    return
+  end
+
   local messageId = progress and progress.message_id
 
   fiber.create(runInBackground, ctx:getChatId(), messageId, ids)

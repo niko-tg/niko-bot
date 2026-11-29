@@ -22,16 +22,12 @@ ${sep}
 ⏳ Ожиданий 429: <b>${flood_waits}</b> (${flood_seconds} сек)${duration}
 ]]
 
---- Отчёт: в процессе или итоговый.
+--- Отчёт об обходе: промежуточный или итоговый.
 -- @tparam table stats счётчики из sync.newStats
--- @tparam[opt] number duration длительность в секундах - отчёт итоговый
+-- @tparam[opt] number duration длительность в секундах, задана - отчёт итоговый
 -- @treturn string
 function render.report(stats, duration)
-  local values = {}
-  for key, value in pairs(stats) do
-    values[key] = value
-  end
-
+  local values = table.copy(stats)
   values.sep = hdec.sep
 
   if duration then

@@ -1,8 +1,10 @@
---- Ответ на команду: в группе реплаем (видно, кому ответ), в ЛС обычным сообщением.
+--- Ответ на команду с учётом типа чата.
 --
 local chat_type = require('bot.enums.chat_type')
 
---- @tparam table ctx контекст обновления
+--- Ответ реплаем в группе и обычным сообщением в ЛС.
+-- В группе реплай показывает, кому адресован ответ.
+-- @tparam table ctx контекст обновления
 -- @tparam string|table fields текст или поля sendMessage
 -- @treturn[1] table ответ Telegram Bot API
 -- @treturn[2] table err

@@ -1,13 +1,13 @@
 --- Отправка invoice по выбранному типу доната.
 --
--- Картинка товара уходит отдельным фото через src.media (multipart + кэш file_id):
--- photo_url в sendInvoice принимает только URL, файлом картинку счёта не передать.
+-- Картинка товара уходит отдельным фото через src.media.
+-- sendInvoice принимает картинку только ссылкой (photo_url), файлом её не передать.
 --
 local log = require('log')
 local bot = require('bot')
-local media = require('src.media')
-local config = require('conf.config')
 local Command = require('bot.classes.Command')
+local config = require('conf.config')
+local media = require('src.media')
 local donat_types = require('src.enums.donat_types')
 local separateNumbers = require('src.utils.separateNumbers')
 
@@ -132,7 +132,8 @@ function command.call(ctx)
 
   local chatId = ctx:getUserFromId()
 
-  -- Сначала картинка товара. Не ушла - счёт всё равно отправляем.
+  -- Отправка картинки товара
+  -- Счёт отправляется, даже если картинка не ушла.
   local _, photoErr = media.sendPhoto({
     chat_id = chatId,
     photo = invoice.photo,

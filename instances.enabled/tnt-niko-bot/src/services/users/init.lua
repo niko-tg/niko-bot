@@ -271,11 +271,11 @@ end
 -- её до классификатора без искажений (error со строкой добавил бы file:line).
 local INSUFFICIENT_FUNDS_CODE = 'insufficient_funds'
 
--- Колонки, которые можно переводить и списывать. Имя колонки подставляется
--- в SQL строкой, поэтому только из этого списка.
+--- Колонки users, которые можно переводить и списывать.
+-- Имя колонки подставляется в SQL строкой, поэтому допустимы только эти.
 local FUNDS_COLUMNS = {
-  balance = true,
-  crystals = true,
+  balance = true, -- деньги
+  crystals = true, -- кристаллы
 }
 
 --- Проверка, что юзер существует. SQL UPDATE по несуществующему ключу молча
@@ -300,31 +300,32 @@ local function assertUserExists(user_id, label)
   end
 end
 
---- Проверка достаточности средств перед списанием. Вызывать внутри sql.atomic
--- после assertUserExists. Поле balance unsigned и упало бы само, но с невнятным
--- "Type mismatch: can not convert integer(-N) to unsigned" - а нехватка средств
--- это штатная ситуация, ей нужен свой тип ошибки, а не storage error в логе.
+--- Проверка достаточности средств перед списанием.
+-- Вызывать внутри sql.atomic после assertUserExists.
+-- Колонки unsigned и упали бы сами, но с невнятным 'Type mismatch: can not convert integer(-N) to unsigned'.
+-- Нехватка средств - штатная ситуация, у неё свой тип ошибки, а не storage error в логе.
 -- MVCC не даст сработать на устаревшем чтении: конкурентная транзакция откатится.
--- @tparam number user_id
--- @tparam number amount сколько собираемся списать
--- @tparam string label контекст для сообщения об ошибке
--- @tparam[opt='balance'] string column 'balance' | 'crystals'
-local function assertEnoughBalance(user_id, amount, label, column)
-  column = column or 'balance'
-  assert(FUNDS_COLUMNS[column], 'unknown funds column: '..tostring(column))
+-- @tparam table opts
+-- @tparam number opts.user_id
+-- @tparam string opts.column 'balance' | 'crystals'
+-- @tparam number opts.amount сколько списывается
+-- @tparam string opts.label контекст для сообщения об ошибке
+local function assertEnoughFunds(opts)
+  local column = opts.column
+  assert(FUNDS_COLUMNS[column], 'unknown funds column: ' .. tostring(column))
 
   local rows = sql.check(sql(
     ('SELECT %s FROM users WHERE id = ${user_id}'):format(column),
-    { user_id = user_id }
+    { user_id = opts.user_id }
   ))
 
   local have = rows and rows[1] and rows[1][column] or 0
 
-  if have < amount then
+  if have < opts.amount then
     error({
       code = INSUFFICIENT_FUNDS_CODE,
       message = ('%s %s: %s %s < %s'):format(
-        label, tostring(user_id), column, tostring(have), tostring(amount)),
+        opts.label, tostring(opts.user_id), column, tostring(have), tostring(opts.amount)),
     })
   end
 end
@@ -339,29 +340,40 @@ local function moneyErr(err)
   return setErrType({ err }, services_error_type.STORAGE_ERROR)
 end
 
---- Атомарный перевод amount из колонки column от from_id к to_id.
--- Арифметические SQL-операции внутри транзакции: без lost-update.
--- Колонки unsigned, поэтому уход в минус = ошибка и откат всей операции.
--- @tparam string column 'balance' | 'crystals'
--- @tparam number from_id
--- @tparam number to_id
--- @tparam number amount
+--- Атомарный перевод между пользователями.
+-- Арифметика идёт в SQL внутри транзакции, без lost-update.
+-- Уход в минус откатывает всю операцию.
+-- Конфликт MVCC с параллельной транзакцией повторяется, откаченный перевод повторять безопасно.
+-- @tparam table opts
+-- @tparam string opts.column 'balance' | 'crystals'
+-- @tparam number opts.from_id отправитель
+-- @tparam number opts.to_id получатель
+-- @tparam number opts.amount сумма или количество
 -- @treturn[1] boolean true
 -- @treturn[2] table err
-local function transferFunds(column, from_id, to_id, amount)
-  local _, err = sql.atomic(function()
-    assertUserExists(from_id, 'transfer: sender')
-    assertEnoughBalance(from_id, amount, 'transfer: sender', column)
-    sql.check(sql(
-      ('UPDATE users SET %s = %s - ${amount} WHERE id = ${user_id}'):format(column, column),
-      { amount = amount, user_id = from_id }
-    ))
+local function transferFunds(opts)
+  local column = opts.column
 
-    assertUserExists(to_id, 'transfer: recipient')
-    sql.check(sql(
-      ('UPDATE users SET %s = %s + ${amount} WHERE id = ${user_id}'):format(column, column),
-      { amount = amount, user_id = to_id }
-    ))
+  local _, err = retryTxnConflict(function()
+    return sql.atomic(function()
+      assertUserExists(opts.from_id, 'transfer: sender')
+      assertEnoughFunds({
+        user_id = opts.from_id,
+        column = column,
+        amount = opts.amount,
+        label = 'transfer: sender',
+      })
+      sql.check(sql(
+        ('UPDATE users SET %s = %s - ${amount} WHERE id = ${user_id}'):format(column, column),
+        { amount = opts.amount, user_id = opts.from_id }
+      ))
+
+      assertUserExists(opts.to_id, 'transfer: recipient')
+      sql.check(sql(
+        ('UPDATE users SET %s = %s + ${amount} WHERE id = ${user_id}'):format(column, column),
+        { amount = opts.amount, user_id = opts.to_id }
+      ))
+    end)
   end)
 
   if err then
@@ -371,14 +383,19 @@ local function transferFunds(column, from_id, to_id, amount)
   return true, nil
 end
 
---- Атомарный перевод amount валюты с баланса from_id на to_id.
+--- Атомарный перевод денег с баланса from_id на баланс to_id.
 -- @tparam number from_id
 -- @tparam number to_id
 -- @tparam number amount
 -- @treturn[1] boolean true
--- @treturn[2] table err (INSUFFICIENT_FUNDS - не хватило баланса)
+-- @treturn[2] table err, тип INSUFFICIENT_FUNDS - не хватило баланса
 function service.transfer(from_id, to_id, amount)
-  return transferFunds('balance', from_id, to_id, amount)
+  return transferFunds({
+    column = 'balance',
+    from_id = from_id,
+    to_id = to_id,
+    amount = amount,
+  })
 end
 
 --- Атомарный перевод count кристаллов от from_id к to_id.
@@ -386,9 +403,14 @@ end
 -- @tparam number to_id
 -- @tparam number count
 -- @treturn[1] boolean true
--- @treturn[2] table err (INSUFFICIENT_FUNDS - не хватило кристаллов)
+-- @treturn[2] table err, тип INSUFFICIENT_FUNDS - не хватило кристаллов
 function service.transferCrystals(from_id, to_id, count)
-  return transferFunds('crystals', from_id, to_id, count)
+  return transferFunds({
+    column = 'crystals',
+    from_id = from_id,
+    to_id = to_id,
+    amount = count,
+  })
 end
 
 --- Продажа кристаллов: списать count кристаллов и начислить выручку на баланс.
@@ -649,7 +671,7 @@ end
 function service.reserve(user_id, amount)
   local _, err = sql.atomic(function()
     assertUserExists(user_id, 'reserve: user')
-    assertEnoughBalance(user_id, amount, 'reserve: user')
+    assertEnoughFunds({ user_id = user_id, column = 'balance', amount = amount, label = 'reserve: user' })
     sql.check(sql([[
       UPDATE users
       SET
@@ -754,7 +776,7 @@ end
 function service.reservePair(player1_id, player2_id, amount)
   local _, err = sql.atomic(function()
     assertUserExists(player1_id, 'reservePair: player1')
-    assertEnoughBalance(player1_id, amount, 'reservePair: player1')
+    assertEnoughFunds({ user_id = player1_id, column = 'balance', amount = amount, label = 'reservePair: player1' })
     sql.check(sql([[
       UPDATE users
       SET
@@ -768,7 +790,7 @@ function service.reservePair(player1_id, player2_id, amount)
     }))
 
     assertUserExists(player2_id, 'reservePair: player2')
-    assertEnoughBalance(player2_id, amount, 'reservePair: player2')
+    assertEnoughFunds({ user_id = player2_id, column = 'balance', amount = amount, label = 'reservePair: player2' })
     sql.check(sql([[
       UPDATE users
       SET

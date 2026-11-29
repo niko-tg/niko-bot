@@ -269,7 +269,7 @@ local function marriages(page, chatId)
   return renderPage('marriages', 'Топ браков', entries, total, page, function(entry)
     return timeToDays(entry.created.timestamp)..' дн.'
   end, function(entry)
-    return userMentionById(entry.user_id)..' 💍 '..userMentionById(entry.partner_id)
+    return userMentionById(entry.user_id) .. ' 💍 ' .. userMentionById(entry.partner_id)
   end)
 end
 

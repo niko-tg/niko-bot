@@ -1,37 +1,41 @@
---- Обработка доната.
+--- Меню доната за звёзды.
 --
--- Работает только в ЛС: в группе отвечаем подсказкой с кнопкой в ЛС.
+-- Меню доступно только в ЛС.
+-- В группе вместо меню приходит подсказка с кнопкой в ЛС.
 --
 local bot = require('bot')
 local hdec = require('bot.libs.hdec')
-local config = require('conf.config')
 local Command = require('bot.classes.Command')
-local separateNumbers = require('src.utils.separateNumbers')
-local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
-local inlineKeyboard = require('bot.middlewares.inlineKeyboard')
 local chat_type = require('bot.enums.chat_type')
+local inlineKeyboard = require('bot.middlewares.inlineKeyboard')
+local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
+local config = require('conf.config')
+local separateNumbers = require('src.utils.separateNumbers')
 local donat_types = require('src.enums.donat_types')
 
 local command = Command:new({
   commands = { '/donat', 'донат' },
-  -- Не PRIVATE: такие команды библиотека молча отбрасывает в группах,
-  -- а там нужно подсказать, где донатить. Тип чата проверяем в call.
+  -- Без PRIVATE: такие команды библиотека молча отбрасывает в группах, и подсказка бы не ушла.
+  -- Тип чата проверяется в command.call.
   flags = { Command.enum.PUBLIC },
 })
+
+-- category - раздел в справочнике /commands: команда личная, хотя флага PRIVATE нет.
+command.category = 'private'
 
 local PRIVATE_ONLY = [[
 🤷🏼‍♀️ Донат доступен только в личных сообщениях с ботом
 Напиши мне в ЛС: <code>донат</code>
 ]]
 
---- Подсказка для группы: донат - в ЛС, кнопка открывает чат с ботом.
+--- Подсказка в группе: донат доступен в ЛС, кнопка открывает чат с ботом.
 -- @tparam table ctx контекст обновления
 local function sendPrivateOnly(ctx)
   ctx:replyToMessage({
     text = PRIVATE_ONLY,
     reply_markup = inlineKeyboard({
       {
-        { text = '💬 Открыть ЛС с ботом', url = 'https://t.me/'..bot.username },
+        { text = '💬 Открыть ЛС с ботом', url = 'https://t.me/' .. bot.username },
       },
     }),
   })

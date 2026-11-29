@@ -29,10 +29,15 @@ local CATEGORIES = {
 
 local MENU_ORDER = { 'public', 'moderation', 'private' }
 
---- Категория команды по её флагам.
+--- Категория команды: явная cmd.category или по флагам.
 -- @tparam table cmd описание команды
 -- @treturn string ключ категории
 local function categoryOf(cmd)
+  -- category задаётся командой явно, если флагов не хватает (например, /donat).
+  if cmd.category ~= nil then
+    return cmd.category
+  end
+
   if cmd:hasFlag(F.MAINTENANCE) then
     return 'maint'
   end
