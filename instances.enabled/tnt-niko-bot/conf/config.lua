@@ -1,20 +1,12 @@
 --- Конфиг.
 --
 
-local SUBDOMAIN = 'niko-bot'
-local DOMAIN = 'uriid1.ru'
-local HOST = ('https://%s.%s'):format(SUBDOMAIN, DOMAIN)
-
 local config = {
   admin_id = tonumber(os.getenv('BOT_ADMIN_ID')),
 
   bot = {
     username = 'Niko_rp_bot',
 
-    -- Ссылка на ассеты с экранированием.
-    -- Используется только в sendInvoice: photo_url принимает лишь URL,
-    -- файлом картинку счёта не передать.
-    url_assets = HOST .. '/assets/',
     -- Локальные ассеты (относительно каталога инстанса), шлются через src.media
     assets_dir = 'assets',
     -- Webhook url (со схемой: https://...)

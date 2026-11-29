@@ -1,7 +1,11 @@
 --- Отправка invoice по выбранному типу доната.
 --
-local uri = require('uri')
+-- Картинка товара уходит отдельным фото через src.media (multipart + кэш file_id):
+-- photo_url в sendInvoice принимает только URL, файлом картинку счёта не передать.
+--
+local log = require('log')
 local bot = require('bot')
+local media = require('src.media')
 local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local donat_types = require('src.enums.donat_types')
@@ -44,8 +48,6 @@ local function buildInvoice(arguments)
       }),
       amount = amount,
       photo = 'donat/money.jpeg',
-      photo_width = 126,
-      photo_height = 138,
     }
 
   elseif arguments.type == donat_types.CRYSTAL then
@@ -72,8 +74,6 @@ local function buildInvoice(arguments)
       }),
       amount = variant.amount,
       photo = variant.photo,
-      photo_width = 126,
-      photo_height = 138,
     }
 
   elseif arguments.type == donat_types.VIP then
@@ -102,8 +102,6 @@ local function buildInvoice(arguments)
       description = variant.description,
       amount = variant.amount,
       photo = variant.photo,
-      photo_width = 127,
-      photo_height = 114,
     }
 
   elseif arguments.type == donat_types.COFFEE then
@@ -132,10 +130,23 @@ function command.call(ctx)
     return
   end
 
-  bot:sendInvoice({
+  local chatId = ctx:getUserFromId()
+
+  -- Сначала картинка товара. Не ушла - счёт всё равно отправляем.
+  local _, photoErr = media.sendPhoto({
+    chat_id = chatId,
+    photo = invoice.photo,
+    caption = invoice.title,
+  })
+
+  if photoErr then
+    log.error(photoErr)
+  end
+
+  local _, invoiceErr = bot:sendInvoice({
     title = invoice.title,
     description = invoice.description,
-    chat_id = ctx:getUserFromId(),
+    chat_id = chatId,
     payload = genPayload(arguments),
     currency = DEFAULT_CURRENCY,
     prices = {
@@ -144,10 +155,11 @@ function command.call(ctx)
         amount = invoice.amount,
       },
     },
-    photo_url = config.bot.url_assets..uri.escape(invoice.photo),
-    photo_width = invoice.photo_width,
-    photo_height = invoice.photo_height,
   })
+
+  if invoiceErr then
+    log.error(invoiceErr)
+  end
 end
 
 return command

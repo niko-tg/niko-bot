@@ -1,16 +1,41 @@
 --- Обработка доната.
 --
+-- Работает только в ЛС: в группе отвечаем подсказкой с кнопкой в ЛС.
+--
+local bot = require('bot')
 local hdec = require('bot.libs.hdec')
 local config = require('conf.config')
 local Command = require('bot.classes.Command')
 local separateNumbers = require('src.utils.separateNumbers')
 local inlineCallbackKeyboard = require('bot.middlewares.inlineCallbackKeyboard')
+local inlineKeyboard = require('bot.middlewares.inlineKeyboard')
+local chat_type = require('bot.enums.chat_type')
 local donat_types = require('src.enums.donat_types')
 
 local command = Command:new({
   commands = { '/donat', 'донат' },
-  flags = { Command.enum.PRIVATE },
+  -- Не PRIVATE: такие команды библиотека молча отбрасывает в группах,
+  -- а там нужно подсказать, где донатить. Тип чата проверяем в call.
+  flags = { Command.enum.PUBLIC },
 })
+
+local PRIVATE_ONLY = [[
+🤷🏼‍♀️ Донат доступен только в личных сообщениях с ботом
+Напиши мне в ЛС: <code>донат</code>
+]]
+
+--- Подсказка для группы: донат - в ЛС, кнопка открывает чат с ботом.
+-- @tparam table ctx контекст обновления
+local function sendPrivateOnly(ctx)
+  ctx:replyToMessage({
+    text = PRIVATE_ONLY,
+    reply_markup = inlineKeyboard({
+      {
+        { text = '💬 Открыть ЛС с ботом', url = 'https://t.me/'..bot.username },
+      },
+    }),
+  })
+end
 
 local TEMPLATE = [[
 ⭐️ <b>Донат за звезды!</b> ⭐️
@@ -32,6 +57,10 @@ ${sep}
 --- Точка входа команды.
 -- @tparam table ctx контекст обновления
 function command.call(ctx)
+  if ctx:getChatType() ~= chat_type.PRIVATE then
+    sendPrivateOnly(ctx)
+    return
+  end
 
   local strVals = {
     -- Цена 100млн валюты за 100 звёзд
